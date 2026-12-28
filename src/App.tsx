@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Activity, Aperture, Box, ChevronDown, ChevronRight, CircleHelp, Cloud, Command, Download, FileImage, FolderOpen, ImagePlus, Layers3, Maximize2, MoreHorizontal, PanelLeftClose, PanelRightClose, Plus, RotateCcw, Save, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Sun, Upload } from "lucide-react";
 import SkyboxViewport from "./components/SkyboxViewport";
+import ProcessingPanel from "./components/ProcessingPanel";
 import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 
@@ -41,7 +42,7 @@ export default function App() {
       const selected = await openDialog({
         multiple: true,
         directory: false,
-        filters: [{ name: "Supported images", extensions: ["png", "jpg", "jpeg", "webp", "tif", "tiff", "hdr"] }]
+        filters: [{ name: "Supported images", extensions: ["png", "jpg", "jpeg", "webp", "tif", "tiff", "hdr", "exr"] }]
       });
       if (!selected) return;
       const paths = Array.isArray(selected) ? selected : [selected];
@@ -126,7 +127,7 @@ export default function App() {
     </header>
 
     <div className="toolbar">
-      <div className="toolbar-group"><button className="tool-button active"><Box size={15}/> Scene</button><button className="tool-button" onClick={openImport}><ImagePlus size={15}/> Import</button><button className="tool-button" onClick={() => setStatus("Export pipeline is planned for a later milestone")}><Download size={15}/> Export</button></div>
+      <div className="toolbar-group"><button className="tool-button active"><Box size={15}/> Scene</button><button className="tool-button" onClick={openImport}><ImagePlus size={15}/> Import</button><button className="tool-button" onClick={() => setTab("Tools")}><Download size={15}/> Export</button></div>
       <div className="toolbar-divider"/>
       <div className="toolbar-group"><button className="tool-button" onClick={() => setStatus("Nothing to undo")}><RotateCcw size={14}/> Undo</button><button className="tool-button disabled"><RotateCcw size={14} className="flip-icon"/> Redo</button></div>
       <div className="toolbar-spacer"/>
@@ -164,8 +165,8 @@ export default function App() {
 
       {rightOpen && <aside className="right-panel panel">
         <div className="panel-heading"><div><span className="eyebrow">INSPECTOR</span><h2>Properties</h2></div><button className="subtle-icon" onClick={() => setRightOpen(false)} title="Collapse panel"><PanelRightClose size={15}/></button></div>
-        <div className="inspector-tabs"><button className={tab === "Environment" ? "active" : ""} onClick={() => setTab("Environment")}><Sun size={14}/> Environment</button><button className={tab === "Image" ? "active" : ""} onClick={() => setTab("Image")}><FileImage size={14}/> Image</button></div>
-        {tab === "Environment" ? <>
+        <div className="inspector-tabs"><button className={tab === "Environment" ? "active" : ""} onClick={() => setTab("Environment")}><Sun size={14}/> Environment</button><button className={tab === "Image" ? "active" : ""} onClick={() => setTab("Image")}><FileImage size={14}/> Image</button><button className={tab === "Tools" ? "active" : ""} onClick={() => setTab("Tools")}><Sparkles size={14}/> Tools</button></div>
+        {tab === "Tools" ? <ProcessingPanel activePath={active?.path ?? null} onStatus={setStatus}/> : tab === "Environment" ? <>
           <div className="property-section"><div className="property-title"><span>DISPLAY</span><ChevronDown size={13}/></div><label className="field-label">Projection</label><div className="select-field">Equirectangular <ChevronDown size={14}/></div><label className="field-label">View mode</label><div className="segmented"><button className={view === "panorama" ? "selected" : ""} onClick={() => setView("panorama")}>360°</button><button className={view === "preview" ? "selected" : ""} onClick={() => setView("preview")}>Sphere</button></div></div>
           <div className="property-section"><div className="property-title"><span>COLOR & EXPOSURE</span><ChevronDown size={13}/></div><div className="slider-label"><label>Exposure</label><output>{exposure.toFixed(1)} EV</output></div><input className="range" type="range" min="-5" max="5" step=".1" value={exposure} disabled title="Exposure processing is not implemented yet" onChange={e => setExposure(Number(e.target.value))}/><div className="range-ends"><span>-5 EV</span><span>+5 EV</span></div><div className="disabled-note">Color adjustments will be applied in the non-destructive processing pipeline.</div></div>
           <div className="property-section"><div className="property-title"><span>ENVIRONMENT LIGHTING</span><ChevronDown size={13}/></div><div className="feature-row"><div className="feature-icon"><Sparkles size={15}/></div><div><strong>HDRI lighting</strong><small>Light from environment map</small></div><span className="coming-tag">PLANNED</span></div><div className="feature-row"><div className="feature-icon"><Cloud size={15}/></div><div><strong>Atmosphere</strong><small>Procedural sky contribution</small></div><span className="coming-tag">PLANNED</span></div></div>

@@ -1,6 +1,8 @@
 mod commands;
 mod error;
 mod projection;
+mod smart_correction;
+mod validator;
 
 pub fn run() {
     tauri::Builder::default()
@@ -11,7 +13,10 @@ pub fn run() {
             commands::create_project,
             commands::read_project,
             commands::save_project,
-            commands::convert_equirectangular_to_cubemap
+            commands::convert_equirectangular_to_cubemap,
+            commands::export_cubemap,
+            commands::smart_correct_panorama,
+            commands::validate_skybox
         ])
         .run(tauri::generate_context!())
         .expect("error while running Skybox Studio");

@@ -141,3 +141,26 @@ pub async fn convert_equirectangular_to_cubemap(input_path: String, output_dir: 
         Ok::<_, String>(written)
     }).await.map_err(|e| e.to_string())?
 }
+
+#[tauri::command]
+pub async fn export_cubemap(input_path:String,output_dir:String,face_size:u32,format:String)->Result<Vec<String>,String>{
+ tauri::async_runtime::spawn_blocking(move||{
+  let panorama=image::open(&input_path).map_err(|e|e.to_string())?;let fmt=format.to_ascii_lowercase();
+  if !matches!(fmt.as_str(),"png"|"exr"|"hdr"){return Err("Supported formats: PNG, EXR and HDR.".into());}
+  fs::create_dir_all(&output_dir).map_err(|e|e.to_string())?;let mut written=Vec::new();
+  if fmt=="png" {
+   if matches!(panorama.color(),image::ColorType::Rgb32F|image::ColorType::Rgba32F){return Err("PNG is LDR and cannot preserve HDR values. Choose EXR or HDR.".into());}
+   for(face,pixels)in equirectangular_to_cubemap(&panorama,face_size)?{let p=PathBuf::from(&output_dir).join(format!("{}.png",face.suffix()));pixels.save(&p).map_err(|e|e.to_string())?;written.push(p.to_string_lossy().into_owned());}
+  }else{
+   for(face,pixels)in crate::projection::equirectangular_to_cubemap_float(&panorama,face_size)?{let p=PathBuf::from(&output_dir).join(format!("{}.{}",face.suffix(),fmt));image::DynamicImage::ImageRgb32F(pixels).save(&p).map_err(|e|format!("Failed to write {}: {e}",p.display()))?;written.push(p.to_string_lossy().into_owned());}
+  }Ok::<_,String>(written)
+ }).await.map_err(|e|e.to_string())?
+}
+#[tauri::command]
+pub async fn smart_correct_panorama(input_path:String,output_path:String,seam_width:u32)->Result<String,String>{
+ tauri::async_runtime::spawn_blocking(move||{let src=image::open(&input_path).map_err(|e|e.to_string())?;let result=crate::smart_correction::correct_dynamic(src,seam_width)?;result.save(&output_path).map_err(|e|format!("Failed to save corrected image: {e}"))?;Ok::<_,String>(output_path)}).await.map_err(|e|e.to_string())?
+}
+#[tauri::command]
+pub async fn validate_skybox(path:String)->Result<crate::validator::ValidationReport,String>{
+ tauri::async_runtime::spawn_blocking(move||{let reader=image::ImageReader::open(&path).map_err(|e|e.to_string())?.with_guessed_format().map_err(|e|e.to_string())?;let format=reader.format().map(|f|format!("{f:?}")).unwrap_or_else(||"Unknown".into());let image=reader.decode().map_err(|e|e.to_string())?;Ok::<_,String>(crate::validator::validate(path,image.width(),image.height(),format,format!("{:?}",image.color())))}).await.map_err(|e|e.to_string())?
+}

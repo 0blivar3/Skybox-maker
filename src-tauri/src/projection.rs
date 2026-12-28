@@ -143,3 +143,14 @@ mod tests {
         assert!(equirectangular_to_cubemap(&source, 0).is_err());
     }
 }
+
+/// Float-preserving HDR projection. Pixel values are not clamped to the LDR range.
+pub fn equirectangular_to_cubemap_float(panorama: &DynamicImage, face_size: u32) -> Result<[(CubeFace, image::Rgb32FImage); 6], String> {
+ if face_size==0{return Err("Cubemap face size must be greater than zero".into());}
+ let (w,h)=(panorama.width(),panorama.height()); if w!=h.saturating_mul(2){return Err(format!("Expected a 2:1 equirectangular panorama, received {w}x{h}"));}
+ let src=panorama.to_rgb32f();
+ let sample=|u:f32,v:f32|{let sw=src.width() as f32;let sh=src.height() as f32;let x=u.rem_euclid(1.0)*sw-0.5;let y=v.clamp(0.0,1.0)*(sh-1.0);let x0=x.floor();let y0=y.floor();let tx=x-x0;let ty=y-y0;let wx=|n:f32|(n as i64).rem_euclid(src.width() as i64) as u32;let cy=|n:f32|n.clamp(0.0,sh-1.0) as u32;
+ let p00=src.get_pixel(wx(x0),cy(y0));let p10=src.get_pixel(wx(x0+1.0),cy(y0));let p01=src.get_pixel(wx(x0),cy(y0+1.0));let p11=src.get_pixel(wx(x0+1.0),cy(y0+1.0));let mut o=[0.0;3];for c in 0..3{let a=p00[c]*(1.0-tx)+p10[c]*tx;let b=p01[c]*(1.0-tx)+p11[c]*tx;o[c]=a*(1.0-ty)+b*ty;}image::Rgb(o)};
+ let mut faces=Vec::with_capacity(6);for face in CubeFace::ALL{let mut out=image::Rgb32FImage::new(face_size,face_size);for y in 0..face_size{for x in 0..face_size{let s=2.0*(x as f32+0.5)/face_size as f32-1.0;let t=2.0*(y as f32+0.5)/face_size as f32-1.0;let uv=direction_to_equirect_uv(face_direction(face,s,t));out.put_pixel(x,y,sample(uv[0],uv[1]));}}faces.push((face,out));}
+ faces.try_into().map_err(|_|"Internal cubemap face count error".into())
+}

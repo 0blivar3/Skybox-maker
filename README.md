@@ -52,4 +52,4 @@ A `.skyproj` file is versioned JSON. The current schema stores project identity,
 
 ## Known limitations
 
-This foundation does not yet claim full HDR/EXR editing, cubemap conversion, seam repair, engine emulation or production export. These will be introduced in subsequent milestones with algorithm tests and explicit format/precision guarantees.
+The current processing milestone includes float-preserving equirectangular-to-cubemap export to OpenEXR/Radiance HDR, PNG export for LDR sources, panorama wrap-seam correction, and a technical validator. Validation currently checks equirectangular dimensions, resolution, power-of-two sizing and source precision; target-engine compatibility still requires testing in each engine. The viewport is a display preview and does not expose HDR pixel values without tone mapping.

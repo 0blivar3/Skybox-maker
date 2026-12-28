@@ -18,7 +18,7 @@ tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "tiff", "hdr"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "tiff", "hdr", "exr"] }
 rayon = "1.10"
 tokio = { version = "1", features = ["fs", "rt-multi-thread", "macros"] }
 uuid = { version = "1", features = ["v4", "serde"] }
