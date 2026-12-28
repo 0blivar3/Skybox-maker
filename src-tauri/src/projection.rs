@@ -201,9 +201,9 @@ mod extended_projection_tests {
     }
     #[test]
     fn reverse_projection_rejects_mismatched_faces() {
-        let faces=vec![DynamicImage::ImageRgb8(RgbaImage::new(16,16));6];
+        let faces=vec![DynamicImage::ImageRgb8(image::RgbImage::new(16,16));6];
         assert!(cubemap_to_equirectangular(&faces,64,32).is_ok());
-        let mut bad=faces;bad[5]=DynamicImage::ImageRgb8(RgbaImage::new(8,8));
+        let mut bad=faces;bad[5]=DynamicImage::ImageRgb8(image::RgbImage::new(8,8));
         assert!(cubemap_to_equirectangular(&bad,64,32).is_err());
     }
 }
