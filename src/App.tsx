@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Activity, Aperture, Box, ChevronDown, ChevronRight, CircleHelp, Cloud, Command, Download, FileImage, FolderOpen, Grid2X2, ImagePlus, Layers3, Maximize2, MoreHorizontal, PanelLeftClose, PanelRightClose, Plus, RotateCcw, Save, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Sun, Upload, WandSparkles } from "lucide-react";
+import SkyboxViewport from "./components/SkyboxViewport";
+
+type Asset = { id: string; name: string; url: string; width: number; height: number; size: number; type: string };
+const formatBytes = (bytes: number) => bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+
+export default function App() {
+  const input = useRef<HTMLInputElement>(null);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [tab, setTab] = useState("Environment");
+  const [view, setView] = useState<"panorama" | "preview">("panorama");
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(true);
+  const [query, setQuery] = useState("");
+  const [exposure, setExposure] = useState(0);
+  const [status, setStatus] = useState("Ready");
+  const active = assets.find(asset => asset.id === activeId) ?? null;
+  const filtered = useMemo(() => assets.filter(asset => asset.name.toLowerCase().includes(query.toLowerCase())), [assets, query]);
+
+  const addFiles = useCallback((files: FileList | File[]) => {
+    const supported = Array.from(files).filter(file => /\.(png|jpe?g|webp|hdr|exr|tif?f)$/i.test(file.name) || file.type.startsWith("image/"));
+    if (!supported.length) { setStatus("No supported images selected"); return; }
+    const next = supported.map(file => {
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      const dimensions = new Promise<{width:number;height:number}>(resolve => {
+        image.onload = () => resolve({width:image.naturalWidth,height:image.naturalHeight});
+        image.onerror = () => resolve({width:0,height:0});
+        image.src = url;
+      });
+      return { file, url, dimensions };
+    });
+    Promise.all(next.map(async item => {
+      const size = await item.dimensions;
+      return { id: crypto.randomUUID(), name: item.file.name, url: item.url, width: size.width, height: size.height, size: item.file.size, type: item.file.name.split(".").pop()?.toUpperCase() ?? "IMAGE" } satisfies Asset;
+    })).then(results => {
+      setAssets(current => [...current, ...results]);
+      setActiveId(current => current ?? results[0]?.id ?? null);
+      setStatus(`Imported ${results.length} asset(s)`);
+    });
+  }, []);
+
+  useEffect(() => () => assets.forEach(asset => URL.revokeObjectURL(asset.url)), [assets]);
+
+  const openImport = () => input.current?.click();
+  const removeAsset = (id: string) => {
+    const target = assets.find(asset => asset.id === id);
+    if (target) URL.revokeObjectURL(target.url);
+    setAssets(current => current.filter(asset => asset.id !== id));
+    if (activeId === id) setActiveId(assets.find(asset => asset.id !== id)?.id ?? null);
+    setStatus("Asset removed from session");
+  };
+
+  return <div className="app-shell">
+    <header className="topbar">
+      <div className="brand"><div className="brand-mark"><Aperture size={19}/></div><span>SKYBOX <b>STUDIO</b></span><span className="version">0.1.0</span></div>
+      <nav className="main-menu"><button>File <ChevronDown size={12}/></button><button>Edit <ChevronDown size={12}/></button><button>View <ChevronDown size={12}/></button><button>Tools <ChevronDown size={12}/></button><button>Help <ChevronDown size={12}/></button></nav>
+      <div className="top-actions"><span className="project-name"><span className="unsaved-dot"/>Untitled Project</span><button className="icon-button" title="Save project" onClick={() => setStatus("Project saving will be available with native project dialogs in the next milestone")}><Save size={16}/></button><button className="icon-button" title="Settings"><Settings2 size={16}/></button><button className="help-button"><CircleHelp size={15}/> Help</button></div>
+    </header>
+
+    <div className="toolbar">
+      <div className="toolbar-group"><button className="tool-button active"><Box size={15}/> Scene</button><button className="tool-button" onClick={openImport}><ImagePlus size={15}/> Import</button><button className="tool-button" onClick={() => setStatus("Export pipeline is planned for a later milestone")}><Download size={15}/> Export</button></div>
+      <div className="toolbar-divider"/>
+      <div className="toolbar-group"><button className="tool-button" onClick={() => setStatus("Nothing to undo")}><RotateCcw size={14}/> Undo</button><button className="tool-button disabled"><RotateCcw size={14} className="flip-icon"/> Redo</button></div>
+      <div className="toolbar-spacer"/>
+      <div className="toolbar-group"><span className="toolbar-label">WORKSPACE</span><button className="workspace-select">Environment <ChevronDown size={13}/></button></div>
+    </div>
+
+    <div className="workspace">
+      {leftOpen && <aside className="left-panel panel">
+        <div className="panel-heading"><div><span className="eyebrow">WORKSPACE</span><h2>Project</h2></div><button className="subtle-icon" title="Collapse panel" onClick={() => setLeftOpen(false)}><PanelLeftClose size={15}/></button></div>
+        <div className="project-card"><div className="project-icon"><Layers3 size={17}/></div><div><strong>Untitled Project</strong><small>Local session · Not saved</small></div><MoreHorizontal size={16}/></div>
+        <div className="section-heading"><span>ASSETS <i>{assets.length}</i></span><button className="subtle-icon" onClick={openImport} title="Add assets"><Plus size={15}/></button></div>
+        <div className="search-box"><Search size={14}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search assets..."/></div>
+        <div className="asset-list">
+          {filtered.map(asset => <button key={asset.id} className={`asset-row ${activeId === asset.id ? "selected" : ""}`} onClick={() => setActiveId(asset.id)}>
+            <div className="asset-thumb">{asset.width > 0 ? <img src={asset.url} alt=""/> : <FileImage size={18}/>}</div>
+            <div className="asset-info"><strong>{asset.name}</strong><small>{asset.width} × {asset.height} · {asset.type}</small></div>
+            <button className="asset-remove" title="Remove asset" onClick={e => {e.stopPropagation();removeAsset(asset.id);}}>×</button>
+          </button>)}
+          {filtered.length === 0 && <div className="empty-assets"><div className="empty-icon"><FolderOpen size={21}/></div><strong>{assets.length ? "No matching assets" : "No assets yet"}</strong><span>Import a panorama or environment image to get started.</span><button className="primary-button compact" onClick={openImport}><Upload size={14}/> Import images</button></div>}
+        </div>
+        <div className="panel-footer"><span className="status-led"/> Asset browser <span className="footer-muted">{assets.length} items</span></div>
+      </aside>}
+
+      <main className="center-panel">
+        <div className="center-tabs"><div className="tab-list"><button className="active"><Aperture size={14}/> Viewport <span className="tab-close">×</span></button><button onClick={() => setStatus("Asset inspector is available in the next milestone")}><SlidersHorizontal size={14}/> Inspector</button></div><div className="center-tab-actions"><button className="subtle-icon" onClick={() => setLeftOpen(!leftOpen)} title="Toggle project panel"><PanelLeftClose size={15}/></button><button className="subtle-icon" onClick={() => setRightOpen(!rightOpen)} title="Toggle properties panel"><PanelRightClose size={15}/></button><button className="subtle-icon" title="Maximize viewport"><Maximize2 size={15}/></button></div></div>
+        <div className="viewport-toolbar"><div className="viewport-mode"><button className={view === "panorama" ? "active" : ""} onClick={() => setView("panorama")}>360° Panorama</button><button className={view === "preview" ? "active" : ""} onClick={() => setView("preview")}>Environment</button></div><div className="viewport-tools"><span className="live-indicator"/> LIVE PREVIEW <span className="toolbar-divider-small"/> <button title="Viewport options"><MoreHorizontal size={16}/></button></div></div>
+        <div className="viewport-area">
+          {active ? <SkyboxViewport imageUrl={active.url} mode={view}/> : <div className="viewport-empty"><div className="empty-orbit"><div className="orbit-ring"/><Aperture size={36}/></div><h2>Your environment starts here</h2><p>Import an equirectangular panorama to explore it in an interactive 360° viewport.</p><button className="primary-button" onClick={openImport}><ImagePlus size={15}/> Import environment</button><span className="supported-formats">PNG · JPEG · WEBP · HDR · EXR · TIFF</span></div>}
+          <div className="viewport-overlay top-left"><span className="overlay-dot"/>{active ? "PANORAMA VIEW" : "NO ENVIRONMENT LOADED"}</div>
+          {active && <div className="viewport-overlay bottom-left">{active.width} × {active.height} <span>·</span> {active.type}</div>}
+          <div className="viewport-overlay bottom-right">DRAG TO LOOK <span>·</span> SCROLL TO ZOOM</div>
+        </div>
+        <div className="timeline-bar"><div className="timeline-left"><Activity size={14}/><span>DIAGNOSTICS</span><span className="diagnostic-neutral">Awaiting analysis</span></div><div className="timeline-right"><span>GPU VIEWPORT</span><span className="gpu-dot"/> <span>READY</span></div></div>
+      </main>
+
+      {rightOpen && <aside className="right-panel panel">
+        <div className="panel-heading"><div><span className="eyebrow">INSPECTOR</span><h2>Properties</h2></div><button className="subtle-icon" onClick={() => setRightOpen(false)} title="Collapse panel"><PanelRightClose size={15}/></button></div>
+        <div className="inspector-tabs"><button className={tab === "Environment" ? "active" : ""} onClick={() => setTab("Environment")}><Sun size={14}/> Environment</button><button className={tab === "Image" ? "active" : ""} onClick={() => setTab("Image")}><FileImage size={14}/> Image</button></div>
+        {tab === "Environment" ? <>
+          <div className="property-section"><div className="property-title"><span>DISPLAY</span><ChevronDown size={13}/></div><label className="field-label">Projection</label><div className="select-field">Equirectangular <ChevronDown size={14}/></div><label className="field-label">View mode</label><div className="segmented"><button className={view === "panorama" ? "selected" : ""} onClick={() => setView("panorama")}>360°</button><button className={view === "preview" ? "selected" : ""} onClick={() => setView("preview")}>Sphere</button></div></div>
+          <div className="property-section"><div className="property-title"><span>COLOR & EXPOSURE</span><ChevronDown size={13}/></div><div className="slider-label"><label>Exposure</label><output>{exposure.toFixed(1)} EV</output></div><input className="range" type="range" min="-5" max="5" step=".1" value={exposure} onChange={e => setExposure(Number(e.target.value))}/><div className="range-ends"><span>-5 EV</span><span>+5 EV</span></div><div className="disabled-note">Color adjustments will be applied in the non-destructive processing pipeline.</div></div>
+          <div className="property-section"><div className="property-title"><span>ENVIRONMENT LIGHTING</span><ChevronDown size={13}/></div><div className="feature-row"><div className="feature-icon"><Sparkles size={15}/></div><div><strong>HDRI lighting</strong><small>Light from environment map</small></div><span className="coming-tag">PLANNED</span></div><div className="feature-row"><div className="feature-icon"><Cloud size={15}/></div><div><strong>Atmosphere</strong><small>Procedural sky contribution</small></div><span className="coming-tag">PLANNED</span></div></div>
+        </> : <div className="property-section">
+          <div className="property-title"><span>ASSET INFORMATION</span><ChevronDown size={13}/></div>
+          {active ? <><div className="metadata-preview">{active.width > 0 && <img src={active.url} alt="Preview"/>}</div><div className="metadata-grid"><span>Filename</span><b>{active.name}</b><span>Dimensions</span><b>{active.width} × {active.height}</b><span>File size</span><b>{formatBytes(active.size)}</b><span>Format</span><b>{active.type}</b><span>Aspect ratio</span><b>{active.width && active.height ? (active.width / active.height).toFixed(3) : "Unknown"}</b><span>Projection</span><b>Unverified</b><span>Color space</span><b>Unknown</b></div></> : <div className="inspector-empty">Select an asset to inspect its properties.</div>}
+        </div>}
+        <div className="right-bottom"><div className="compat-card"><div className="compat-icon"><ShieldCheck size={16}/></div><div><strong>Skybox Validator</strong><small>Run technical checks on your asset.</small></div><span className="coming-tag">PLANNED</span></div><button className="outline-button" onClick={() => setStatus("Validation engine is not implemented yet")}>Open validator <ChevronRight size={14}/></button></div>
+      </aside>}
+    </div>
+
+    <footer className="statusbar"><div><span className="status-led"/> {status}</div><div className="status-center">SKYBOX STUDIO <span>·</span> DEVELOPMENT BUILD</div><div><Command size={12}/> SHORTCUTS <span className="status-separator">|</span> {active ? active.name : "No active asset"}</div></footer>
+    <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/tiff,.hdr,.exr" multiple hidden onChange={e => {if(e.target.files) addFiles(e.target.files);e.target.value="";}}/>
+  </div>;
+}
