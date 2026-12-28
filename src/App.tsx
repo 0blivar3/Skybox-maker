@@ -73,7 +73,7 @@ export default function App() {
         <div className="section-heading"><span>ASSETS <i>{assets.length}</i></span><button className="subtle-icon" onClick={openImport} title="Add assets"><Plus size={15}/></button></div>
         <div className="search-box"><Search size={14}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search assets..."/></div>
         <div className="asset-list">
-          {filtered.map(asset => <button key={asset.id} className={`asset-row ${activeId === asset.id ? "selected" : ""}`} onClick={() => setActiveId(asset.id)}>
+          {filtered.map(asset => <div key={asset.id} role="button" tabIndex={0} className={`asset-row ${activeId === asset.id ? "selected" : ""}`} onClick={() => setActiveId(asset.id)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") setActiveId(asset.id); }}>
             <div className="asset-thumb">{asset.width > 0 ? <img src={asset.url} alt=""/> : <FileImage size={18}/>}</div>
             <div className="asset-info"><strong>{asset.name}</strong><small>{asset.width} × {asset.height} · {asset.type}</small></div>
             <button className="asset-remove" title="Remove asset" onClick={e => {e.stopPropagation();removeAsset(asset.id);}}>×</button>
