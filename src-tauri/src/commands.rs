@@ -162,21 +162,21 @@ pub async fn smart_correct_panorama(input_path:String,output_path:String,seam_wi
  tauri::async_runtime::spawn_blocking(move||{let src=image::open(&input_path).map_err(|e|e.to_string())?;let result=crate::smart_correction::correct_dynamic(src,seam_width)?;result.save(&output_path).map_err(|e|format!("Failed to save corrected image: {e}"))?;Ok::<_,String>(output_path)}).await.map_err(|e|e.to_string())?
 }
 #[tauri::command]
-pub async fn validate_skybox(path:String)->Result<crate::validator::ValidationReport,String>{
- tauri::async_runtime::spawn_blocking(move||{let reader=image::ImageReader::open(&path).map_err(|e|e.to_string())?.with_guessed_format().map_err(|e|e.to_string())?;let format=reader.format().map(|f|format!("{f:?}")).unwrap_or_else(||"Unknown".into());let image=reader.decode().map_err(|e|e.to_string())?;Ok::<_,String>(crate::validator::validate(path,image.width(),image.height(),format,format!("{:?}",image.color())))}).await.map_err(|e|e.to_string())?
+pub async fn validate_skybox(path:String,profile:String)->Result<crate::validator::ValidationReport,String>{
+ tauri::async_runtime::spawn_blocking(move||{let reader=image::ImageReader::open(&path).map_err(|e|e.to_string())?.with_guessed_format().map_err(|e|e.to_string())?;let format=reader.format().map(|f|format!("{f:?}")).unwrap_or_else(||"Unknown".into());let image=reader.decode().map_err(|e|e.to_string())?;Ok::<_,String>(crate::validator::validate(path,image.width(),image.height(),format,format!("{:?}",image.color()),profile))}).await.map_err(|e|e.to_string())?
 }
 
 #[tauri::command]
 pub async fn export_equirectangular(input_paths:Vec<String>,output_path:String,width:u32,height:u32,format:String)->Result<String,String>{
  tauri::async_runtime::spawn_blocking(move||{if input_paths.len()!=6{return Err("Select six faces in +X, -X, +Y, -Y, +Z, -Z order.".into());}
- let faces:Result<Vec<_>,_>=input_paths.iter().map(image::open).collect();let pano=crate::projection::cubemap_to_equirectangular(&faces?,width,height)?;let fmt=format.to_ascii_lowercase();
+ let faces:Result<Vec<_>,_>=input_paths.iter().map(image::open).collect();let faces=faces.map_err(|e|e.to_string())?;let pano=crate::projection::cubemap_to_equirectangular(&faces,width,height)?;let fmt=format.to_ascii_lowercase();
  match fmt.as_str(){"exr"|"hdr"=>pano.save(&output_path).map_err(|e|e.to_string())?,"png"=>image::DynamicImage::ImageRgb8(pano.to_rgb8()).save(&output_path).map_err(|e|e.to_string())?,_=>return Err("Output format must be PNG, EXR or HDR.".into())}Ok::<_,String>(output_path)
  }).await.map_err(|e|e.to_string())?
 }
 #[tauri::command]
 pub async fn smart_correct_cubemap(input_paths:Vec<String>,output_dir:String,seam_width:u32,format:String)->Result<Vec<String>,String>{
  tauri::async_runtime::spawn_blocking(move||{if input_paths.len()!=6{return Err("Select six faces in +X, -X, +Y, -Y, +Z, -Z order.".into());}
- let images:Result<Vec<_>,_>=input_paths.iter().map(image::open).collect();let faces=crate::smart_correction::correct_cubemap(images?,seam_width)?;let fmt=format.to_ascii_lowercase();if !matches!(fmt.as_str(),"png"|"exr"|"hdr"){return Err("Use PNG, EXR or HDR output.".into());}
+ let images:Result<Vec<_>,_>=input_paths.iter().map(image::open).collect();let images=images.map_err(|e|e.to_string())?;let faces=crate::smart_correction::correct_cubemap(images,seam_width)?;let fmt=format.to_ascii_lowercase();if !matches!(fmt.as_str(),"png"|"exr"|"hdr"){return Err("Use PNG, EXR or HDR output.".into());}
  fs::create_dir_all(&output_dir).map_err(|e|e.to_string())?;let mut paths=Vec::new();for(i,face)in faces.into_iter().enumerate(){let p=PathBuf::from(&output_dir).join(format!("{}.{}",["px","nx","py","ny","pz","nz"][i],fmt));let image=if fmt=="png"{image::DynamicImage::ImageRgb8(face.to_rgb8())}else{image::DynamicImage::ImageRgb32F(face)};image.save(&p).map_err(|e|e.to_string())?;paths.push(p.to_string_lossy().into_owned());}Ok::<_,String>(paths)
  }).await.map_err(|e|e.to_string())?
 }
