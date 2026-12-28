@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, Aperture, Box, ChevronDown, ChevronRight, CircleHelp, Cloud, Command, Download, FileImage, FolderOpen, Grid2X2, ImagePlus, Layers3, Maximize2, MoreHorizontal, PanelLeftClose, PanelRightClose, Plus, RotateCcw, Save, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Sun, Upload, WandSparkles } from "lucide-react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Activity, Aperture, Box, ChevronDown, ChevronRight, CircleHelp, Cloud, Command, Download, FileImage, FolderOpen, ImagePlus, Layers3, Maximize2, MoreHorizontal, PanelLeftClose, PanelRightClose, Plus, RotateCcw, Save, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Sun, Upload } from "lucide-react";
 import SkyboxViewport from "./components/SkyboxViewport";
 
 type Asset = { id: string; name: string; url: string; width: number; height: number; size: number; type: string };
@@ -20,7 +20,7 @@ export default function App() {
   const filtered = useMemo(() => assets.filter(asset => asset.name.toLowerCase().includes(query.toLowerCase())), [assets, query]);
 
   const addFiles = useCallback((files: FileList | File[]) => {
-    const supported = Array.from(files).filter(file => /\.(png|jpe?g|webp|hdr|exr|tif?f)$/i.test(file.name) || file.type.startsWith("image/"));
+    const supported = Array.from(files).filter(file => /\.(png|jpe?g|webp|tif?f)$/i.test(file.name) || file.type.startsWith("image/"));
     if (!supported.length) { setStatus("No supported images selected"); return; }
     const next = supported.map(file => {
       const url = URL.createObjectURL(file);
@@ -41,8 +41,6 @@ export default function App() {
       setStatus(`Imported ${results.length} asset(s)`);
     });
   }, []);
-
-  useEffect(() => () => assets.forEach(asset => URL.revokeObjectURL(asset.url)), [assets]);
 
   const openImport = () => input.current?.click();
   const removeAsset = (id: string) => {
@@ -89,7 +87,7 @@ export default function App() {
         <div className="center-tabs"><div className="tab-list"><button className="active"><Aperture size={14}/> Viewport <span className="tab-close">×</span></button><button onClick={() => setStatus("Asset inspector is available in the next milestone")}><SlidersHorizontal size={14}/> Inspector</button></div><div className="center-tab-actions"><button className="subtle-icon" onClick={() => setLeftOpen(!leftOpen)} title="Toggle project panel"><PanelLeftClose size={15}/></button><button className="subtle-icon" onClick={() => setRightOpen(!rightOpen)} title="Toggle properties panel"><PanelRightClose size={15}/></button><button className="subtle-icon" title="Maximize viewport"><Maximize2 size={15}/></button></div></div>
         <div className="viewport-toolbar"><div className="viewport-mode"><button className={view === "panorama" ? "active" : ""} onClick={() => setView("panorama")}>360° Panorama</button><button className={view === "preview" ? "active" : ""} onClick={() => setView("preview")}>Environment</button></div><div className="viewport-tools"><span className="live-indicator"/> LIVE PREVIEW <span className="toolbar-divider-small"/> <button title="Viewport options"><MoreHorizontal size={16}/></button></div></div>
         <div className="viewport-area">
-          {active ? <SkyboxViewport imageUrl={active.url} mode={view}/> : <div className="viewport-empty"><div className="empty-orbit"><div className="orbit-ring"/><Aperture size={36}/></div><h2>Your environment starts here</h2><p>Import an equirectangular panorama to explore it in an interactive 360° viewport.</p><button className="primary-button" onClick={openImport}><ImagePlus size={15}/> Import environment</button><span className="supported-formats">PNG · JPEG · WEBP · HDR · EXR · TIFF</span></div>}
+          {active ? <SkyboxViewport imageUrl={active.url} mode={view}/> : <div className="viewport-empty"><div className="empty-orbit"><div className="orbit-ring"/><Aperture size={36}/></div><h2>Your environment starts here</h2><p>Import an equirectangular panorama to explore it in an interactive 360° viewport.</p><button className="primary-button" onClick={openImport}><ImagePlus size={15}/> Import environment</button><span className="supported-formats">PNG · JPEG · WEBP · TIFF · HDR/EXR support planned</span></div>}
           <div className="viewport-overlay top-left"><span className="overlay-dot"/>{active ? "PANORAMA VIEW" : "NO ENVIRONMENT LOADED"}</div>
           {active && <div className="viewport-overlay bottom-left">{active.width} × {active.height} <span>·</span> {active.type}</div>}
           <div className="viewport-overlay bottom-right">DRAG TO LOOK <span>·</span> SCROLL TO ZOOM</div>
@@ -113,6 +111,6 @@ export default function App() {
     </div>
 
     <footer className="statusbar"><div><span className="status-led"/> {status}</div><div className="status-center">SKYBOX STUDIO <span>·</span> DEVELOPMENT BUILD</div><div><Command size={12}/> SHORTCUTS <span className="status-separator">|</span> {active ? active.name : "No active asset"}</div></footer>
-    <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/tiff,.hdr,.exr" multiple hidden onChange={e => {if(e.target.files) addFiles(e.target.files);e.target.value="";}}/>
+    <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/tiff" multiple hidden onChange={e => {if(e.target.files) addFiles(e.target.files);e.target.value="";}}/>
   </div>;
 }
