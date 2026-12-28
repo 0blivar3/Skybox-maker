@@ -3,7 +3,6 @@ import { Activity, Aperture, Box, ChevronDown, ChevronRight, CircleHelp, Cloud, 
 import SkyboxViewport from "./components/SkyboxViewport";
 import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { readFile } from "@tauri-apps/plugin-fs";
 
 type Asset = { id: string; path: string; name: string; url: string; width: number; height: number; size: number; type: string };
 type ImageInfo = { path: string; format: string; width: number; height: number; fileSize: number; hasAlpha: boolean; aspectRatio: number };
@@ -28,22 +27,9 @@ export default function App() {
 
   const loadAsset = async (path: string): Promise<Asset> => {
     const info = await invoke<ImageInfo>("inspect_image", { path });
-    const bytes = await readFile(path);
-    const extension = path.split(".").pop()?.toLowerCase() ?? "";
-    const mime = extension === "jpg" || extension === "jpeg" ? "image/jpeg" : extension === "webp" ? "image/webp" : extension === "png" ? "image/png" : "application/octet-stream";
-    const blob = new Blob([bytes.buffer as ArrayBuffer], { type: mime });
-    let url = "";
-    if (mime !== "application/octet-stream") {
-      const candidate = URL.createObjectURL(blob);
-      const canPreview = await new Promise<boolean>(resolve => {
-        const image = new Image();
-        image.onload = () => resolve(true);
-        image.onerror = () => resolve(false);
-        image.src = candidate;
-      });
-      if (canPreview) url = candidate;
-      else URL.revokeObjectURL(candidate);
-    }
+    const previewBytes = await invoke<number[]>("read_image_preview", { path, maxDimension: 2048 });
+    const blob = new Blob([new Uint8Array(previewBytes)], { type: "image/png" });
+    const url = URL.createObjectURL(blob);
     return {
       id: path, path, name: path.split(/[\\/]/).pop() ?? path, url,
       width: info.width, height: info.height, size: info.fileSize, type: info.format.toUpperCase()
@@ -55,7 +41,7 @@ export default function App() {
       const selected = await openDialog({
         multiple: true,
         directory: false,
-        filters: [{ name: "Supported images", extensions: ["png", "jpg", "jpeg", "webp"] }]
+        filters: [{ name: "Supported images", extensions: ["png", "jpg", "jpeg", "webp", "tif", "tiff", "hdr"] }]
       });
       if (!selected) return;
       const paths = Array.isArray(selected) ? selected : [selected];

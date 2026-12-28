@@ -1,6 +1,6 @@
 use crate::error::AppError;
 use serde::{Deserialize, Serialize};
-use std::{fs, path::{Path, PathBuf}};
+use std::{fs, io::Cursor, path::{Path, PathBuf}};
 use uuid::Uuid;
 use crate::projection::equirectangular_to_cubemap;
 
@@ -44,6 +44,19 @@ fn inspect_image_sync(path: &str) -> Result<ImageInfo, AppError> {
         path: path.into(), format, width, height, file_size, has_alpha,
         aspect_ratio: width as f64 / height.max(1) as f64,
     })
+}
+
+
+#[tauri::command]
+pub async fn read_image_preview(path: String, max_dimension: Option<u32>) -> Result<Vec<u8>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let image = image::open(&path).map_err(|e| e.to_string())?;
+        let limit = max_dimension.unwrap_or(2048).clamp(128, 4096);
+        let preview = image.thumbnail(limit, limit);
+        let mut cursor = Cursor::new(Vec::new());
+        preview.write_to(&mut cursor, image::ImageFormat::Png).map_err(|e| e.to_string())?;
+        Ok::<_, String>(cursor.into_inner())
+    }).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
