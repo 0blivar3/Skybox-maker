@@ -64,9 +64,9 @@ export default function App() {
       const failures = results.length - imported.length;
       setAssets(current => [...current, ...imported]);
       setActiveId(current => current ?? imported[0]?.id ?? null);
-      setStatus(failures ? \`Imported \${imported.length}; failed \${failures}\` : \`Imported \${imported.length} asset(s)\`);
+      setStatus(failures ? `Imported ${imported.length}; failed ${failures}` : `Imported ${imported.length} asset(s)`);
     } catch (error) {
-      setStatus(\`Import failed: \${String(error)}\`);
+      setStatus(`Import failed: ${String(error)}`);
     }
   };
 
@@ -75,7 +75,7 @@ export default function App() {
       let target = projectPath;
       if (!target) {
         target = await saveDialog({
-          defaultPath: \`\${projectName.replace(/[^\\w -]/g, "_")}.skyproj\`,
+          defaultPath: `${projectName.replace(/[^\w -]/g, "_")}.skyproj`,
           filters: [{ name: "Skybox Studio Project", extensions: ["skyproj"] }]
         });
       }
@@ -88,7 +88,7 @@ export default function App() {
       setProjectPath(target);
       setStatus("Project saved");
     } catch (error) {
-      setStatus(\`Save failed: \${String(error)}\`);
+      setStatus(`Save failed: ${String(error)}`);
     }
   };
 
@@ -108,9 +108,9 @@ export default function App() {
       setProjectPath(selected);
       setProjectName(project.name);
       setProjectId(project.id);
-      setStatus(loaded.length === restored.length ? "Project opened" : \`Project opened; \${loaded.length - restored.length} asset(s) missing\`);
+      setStatus(loaded.length === restored.length ? "Project opened" : `Project opened; ${loaded.length - restored.length} asset(s) missing`);
     } catch (error) {
-      setStatus(\`Open failed: \${String(error)}\`);
+      setStatus(`Open failed: ${String(error)}`);
     }
   };
 
