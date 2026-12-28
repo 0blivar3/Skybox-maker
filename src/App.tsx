@@ -12,7 +12,7 @@ const formatBytes = (bytes: number) => bytes < 1024 * 1024 ? `${(bytes / 1024).t
 export default function App() {
   const [projectPath, setProjectPath] = useState<string | null>(null);
   const [projectName, setProjectName] = useState("Untitled Project");
-  const [projectId, setProjectId] = useState(() => crypto.randomUUID());
+  const [projectId, setProjectId] = useState<string>(() => crypto.randomUUID());
   const [assets, setAssets] = useState<Asset[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [tab, setTab] = useState("Environment");
