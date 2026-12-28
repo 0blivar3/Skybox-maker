@@ -77,7 +77,7 @@ export default function App() {
             <div className="asset-thumb">{asset.width > 0 ? <img src={asset.url} alt=""/> : <FileImage size={18}/>}</div>
             <div className="asset-info"><strong>{asset.name}</strong><small>{asset.width} × {asset.height} · {asset.type}</small></div>
             <button className="asset-remove" title="Remove asset" onClick={e => {e.stopPropagation();removeAsset(asset.id);}}>×</button>
-          </button>)}
+          </div>)}
           {filtered.length === 0 && <div className="empty-assets"><div className="empty-icon"><FolderOpen size={21}/></div><strong>{assets.length ? "No matching assets" : "No assets yet"}</strong><span>Import a panorama or environment image to get started.</span><button className="primary-button compact" onClick={openImport}><Upload size={14}/> Import images</button></div>}
         </div>
         <div className="panel-footer"><span className="status-led"/> Asset browser <span className="footer-muted">{assets.length} items</span></div>
