@@ -94,7 +94,7 @@ mod tests {
 pub async fn convert_equirectangular_to_cubemap(input_path: String, output_dir: String, face_size: u32) -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let panorama = image::open(&input_path).map_err(|e| e.to_string())?;
-        let faces = equirectangular_to_cubemap(&panorama, face_size)?;
+        if matches!(panorama.color(), image::ColorType::Rgb32F | image::ColorType::Rgba32F) {\n            return Err("This cubemap export path is LDR-only; HDR-preserving conversion is not implemented yet.".into());\n        }\n        let faces = equirectangular_to_cubemap(&panorama, face_size)?;
         fs::create_dir_all(&output_dir).map_err(|e| e.to_string())?;
         let mut written = Vec::with_capacity(6);
         for (face, image) in faces {
