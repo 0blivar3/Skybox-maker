@@ -20,7 +20,7 @@ export default function App() {
   const filtered = useMemo(() => assets.filter(asset => asset.name.toLowerCase().includes(query.toLowerCase())), [assets, query]);
 
   const addFiles = useCallback((files: FileList | File[]) => {
-    const supported = Array.from(files).filter(file => /\.(png|jpe?g|webp)$/i.test(file.name) || file.type.startsWith("image/"));
+    const supported = Array.from(files).filter(file => /\.(png|jpe?g|webp)$/i.test(file.name) || ["image/png", "image/jpeg", "image/webp"].includes(file.type));
     if (!supported.length) { setStatus("No supported images selected"); return; }
     const next = supported.map(file => {
       const url = URL.createObjectURL(file);
