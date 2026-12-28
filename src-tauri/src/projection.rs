@@ -154,3 +154,24 @@ pub fn equirectangular_to_cubemap_float(panorama: &DynamicImage, face_size: u32)
  let mut faces=Vec::with_capacity(6);for face in CubeFace::ALL{let mut out=image::Rgb32FImage::new(face_size,face_size);for y in 0..face_size{for x in 0..face_size{let s=2.0*(x as f32+0.5)/face_size as f32-1.0;let t=2.0*(y as f32+0.5)/face_size as f32-1.0;let uv=direction_to_equirect_uv(face_direction(face,s,t));out.put_pixel(x,y,sample(uv[0],uv[1]));}}faces.push((face,out));}
  faces.try_into().map_err(|_|"Internal cubemap face count error".into())
 }
+
+pub fn direction_to_face_uv(d:[f32;3])->(usize,f32,f32){
+ let ax=d[0].abs();let ay=d[1].abs();let az=d[2].abs();
+ if ax>=ay&&ax>=az {if d[0]>=0.0{(0,-d[2]/ax,-d[1]/ax)}else{(1,d[2]/ax,-d[1]/ax)}}
+ else if ay>=ax&&ay>=az {if d[1]>=0.0{(2,d[0]/ay,d[2]/ay)}else{(3,d[0]/ay,-d[2]/ay)}}
+ else if d[2]>=0.0{(4,d[0]/az,-d[1]/az)}else{(5,-d[0]/az,-d[1]/az)}
+}
+pub(crate) fn sample_float_face(face:&image::Rgb32FImage,s:f32,t:f32)->image::Rgb<f32>{
+ let w=face.width() as f32;let h=face.height() as f32;let x=((s+1.0)*0.5*w-0.5).clamp(0.0,w-1.0);let y=((t+1.0)*0.5*h-0.5).clamp(0.0,h-1.0);
+ let x0=x.floor() as u32;let y0=y.floor() as u32;let x1=(x0+1).min(face.width()-1);let y1=(y0+1).min(face.height()-1);let tx=x-x0 as f32;let ty=y-y0 as f32;
+ let a=face.get_pixel(x0,y0);let b=face.get_pixel(x1,y0);let c=face.get_pixel(x0,y1);let d=face.get_pixel(x1,y1);let mut o=[0.0;3];
+ for k in 0..3{let top=a[k]*(1.0-tx)+b[k]*tx;let bottom=c[k]*(1.0-tx)+d[k]*tx;o[k]=top*(1.0-ty)+bottom*ty;}image::Rgb(o)
+}
+pub fn cubemap_to_equirectangular(faces:&[DynamicImage],width:u32,height:u32)->Result<DynamicImage,String>{
+ if faces.len()!=6{return Err("Exactly six cubemap faces are required in +X, -X, +Y, -Y, +Z, -Z order.".into());}
+ if width==0||height==0||width!=height.saturating_mul(2){return Err("Output dimensions must be non-zero and 2:1.".into());}
+ let size=faces[0].width();if size==0||faces[0].height()!=size||faces.iter().any(|f|f.width()!=size||f.height()!=size){return Err("All cubemap faces must have identical square dimensions.".into());}
+ let src:Vec<image::Rgb32FImage>=faces.iter().map(DynamicImage::to_rgb32f).collect();let mut out=image::Rgb32FImage::new(width,height);
+ for y in 0..height{for x in 0..width{let lon=((x as f32+0.5)/width as f32-0.5)*2.0*std::f32::consts::PI;let lat=(0.5-(y as f32+0.5)/height as f32)*std::f32::consts::PI;let d=[lat.cos()*lon.sin(),lat.sin(),lat.cos()*lon.cos()];let(f,s,t)=direction_to_face_uv(d);out.put_pixel(x,y,sample_float_face(&src[f],s,t));}}
+ Ok(DynamicImage::ImageRgb32F(out))
+}

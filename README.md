@@ -52,4 +52,4 @@ A `.skyproj` file is versioned JSON. The current schema stores project identity,
 
 ## Known limitations
 
-The current processing milestone includes float-preserving equirectangular-to-cubemap export to OpenEXR/Radiance HDR, PNG export for LDR sources, panorama wrap-seam correction, and a technical validator. Validation currently checks equirectangular dimensions, resolution, power-of-two sizing and source precision; target-engine compatibility still requires testing in each engine. The viewport is a display preview and does not expose HDR pixel values without tone mapping.
+The processing tools include float-preserving equirectangular/cubemap conversion for OpenEXR and Radiance HDR, LDR PNG export, exposure-adjustable ACES/Reinhard/linear HDR previews, panorama and cubemap seam blending, and static validator profiles for Unity, Unreal Engine, Godot and classic engines. Validator profiles are conservative checks, not substitutes for importing assets into the target engine. Cubemap face order is +X, -X, +Y, -Y, +Z, -Z.

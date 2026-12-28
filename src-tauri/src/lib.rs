@@ -15,6 +15,8 @@ pub fn run() {
             commands::save_project,
             commands::convert_equirectangular_to_cubemap,
             commands::export_cubemap,
+            commands::export_equirectangular,
+            commands::smart_correct_cubemap,
             commands::smart_correct_panorama,
             commands::validate_skybox
         ])
