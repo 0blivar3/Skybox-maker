@@ -2,6 +2,7 @@ use crate::error::AppError;
 use serde::{Deserialize, Serialize};
 use std::{fs, path::{Path, PathBuf}};
 use uuid::Uuid;
+use crate::projection::equirectangular_to_cubemap;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -88,4 +89,19 @@ mod tests {
         assert_eq!(decoded.name, "Test");
         assert_eq!(decoded.assets.len(), 1);
     }
+}
+#[tauri::command]
+pub async fn convert_equirectangular_to_cubemap(input_path: String, output_dir: String, face_size: u32) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let panorama = image::open(&input_path).map_err(|e| e.to_string())?;
+        let faces = equirectangular_to_cubemap(&panorama, face_size)?;
+        fs::create_dir_all(&output_dir).map_err(|e| e.to_string())?;
+        let mut written = Vec::with_capacity(6);
+        for (face, image) in faces {
+            let path = PathBuf::from(&output_dir).join(format!("{}.png", face.suffix()));
+            image.save(&path).map_err(|e| e.to_string())?;
+            written.push(path.to_string_lossy().into_owned());
+        }
+        Ok::<_, String>(written)
+    }).await.map_err(|e| e.to_string())?
 }
