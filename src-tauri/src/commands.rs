@@ -74,6 +74,26 @@ pub async fn read_project(path: String) -> Result<SkyProject, String> {
     }).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
 }
 
+
+#[tauri::command]
+pub async fn save_project(path: String, project: SkyProject) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if project.schema_version != 1 {
+            return Err(AppError::InvalidProject(format!("Unsupported schema version: {}", project.schema_version)));
+        }
+        if project.name.trim().is_empty() {
+            return Err(AppError::InvalidProject("Project name cannot be empty".into()));
+        }
+        let target = PathBuf::from(path);
+        if let Some(parent) = target.parent() { fs::create_dir_all(parent)?; }
+        let temp = target.with_extension("skyproj.tmp");
+        fs::write(&temp, serde_json::to_vec_pretty(&project)?)?;
+        if target.exists() { fs::remove_file(&target)?; }
+        fs::rename(temp, target)?;
+        Ok::<_, AppError>(())
+    }).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
