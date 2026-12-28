@@ -172,7 +172,7 @@ pub fn cubemap_to_equirectangular(faces:&[DynamicImage],width:u32,height:u32)->R
  if width==0||height==0||width!=height.saturating_mul(2){return Err("Output dimensions must be non-zero and 2:1.".into());}
  let size=faces[0].width();if size==0||faces[0].height()!=size||faces.iter().any(|f|f.width()!=size||f.height()!=size){return Err("All cubemap faces must have identical square dimensions.".into());}
  let src:Vec<image::Rgb32FImage>=faces.iter().map(DynamicImage::to_rgb32f).collect();let mut out=image::Rgb32FImage::new(width,height);
- for y in 0..height{for x in 0..width{let lon=((x as f32+0.5)/width as f32-0.5)*2.0*std::f32::consts::PI;let lat=(0.5-(y as f32+0.5)/height as f32)*std::f32::consts::PI;let d=[lat.cos()*lon.sin(),lat.sin(),lat.cos()*lon.cos()];let(f,s,t)=direction_to_face_uv(d);out.put_pixel(x,y,sample_float_face(&src[f],s,t));}}
+ for y in 0..height{for x in 0..width{let lon=((x as f32+0.5)/width as f32-0.5)*2.0*std::f32::consts::PI;let lat=(0.5-(y as f32+0.5)/height as f32)*std::f32::consts::PI;let d=[lat.cos()*lon.cos(),lat.sin(),lat.cos()*lon.sin()];let(f,s,t)=direction_to_face_uv(d);out.put_pixel(x,y,sample_float_face(&src[f],s,t));}}
  Ok(DynamicImage::ImageRgb32F(out))
 }
 
@@ -206,4 +206,19 @@ mod extended_projection_tests {
         let mut bad=faces;bad[5]=DynamicImage::ImageRgb8(image::RgbImage::new(8,8));
         assert!(cubemap_to_equirectangular(&bad,64,32).is_err());
     }
+}
+
+#[cfg(test)]
+mod cubemap_orientation_tests {
+ use super::*;
+ #[test]
+ fn reverse_projection_keeps_cardinal_face_orientation(){
+  let colors=[[255,0,0],[0,255,0],[0,0,255],[255,255,0],[0,255,255],[255,0,255]];
+  let faces:Vec<DynamicImage>=colors.iter().map(|c|DynamicImage::ImageRgb8(image::RgbImage::from_pixel(8,8,image::Rgb(*c)))).collect();
+  let pano=cubemap_to_equirectangular(&faces,64,32).unwrap().to_rgb8();
+  assert!(pano.get_pixel(32,16)[0]>200,"longitude 0 should sample +X");
+  assert!(pano.get_pixel(48,16)[2]>200,"longitude +90 should sample +Z");
+  assert!(pano.get_pixel(0,16)[1]>200,"longitude -180 should sample -X");
+  assert!(pano.get_pixel(16,16)[0]>200,"longitude -90 should sample -Z");
+ }
 }
