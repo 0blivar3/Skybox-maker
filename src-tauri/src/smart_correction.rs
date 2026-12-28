@@ -37,10 +37,27 @@ pub fn correct_cubemap(images:Vec<DynamicImage>,band:u32)->Result<Vec<image::Rgb
  let smooth=|v:f32|{let t=v.clamp(0.0,1.0);t*t*(3.0-2.0*t)};
  for face in 0..6{for y in 0..size{for x in 0..size{
   let dx=x.min(size-1-x);let dy=y.min(size-1-y);let(dist,edge)=if dx<=dy{(dx,if x<size/2{0}else{1})}else{(dy,if y<size/2{2}else{3})};if dist>=band{continue;}
-  let mut s=2.0*(x as f32+0.5)/size as f32-1.0;let mut t=2.0*(y as f32+0.5)/size as f32-1.0;let ext=2.0*(band-dist) as f32/size as f32;
+  let mut s=2.0*(x as f32+0.5)/size as f32-1.0;let mut t=2.0*(y as f32+0.5)/size as f32-1.0;let ext=2.0*(dist+1) as f32/size as f32;
   match edge{0=>s=-1.0-ext,1=>s=1.0+ext,2=>t=-1.0-ext,_=>t=1.0+ext}
   let d=crate::projection::face_direction(crate::projection::CubeFace::ALL[face],s,t);let(n,ns,nt)=crate::projection::direction_to_face_uv(d);if n==face{continue;}
   let adjacent=crate::projection::sample_float_face(&src[n],ns,nt);let current=*src[face].get_pixel(x,y);let k=1.0-smooth(dist as f32/band as f32);let mut p=[0.0;3];for c in 0..3{p[c]=current[c]*(1.0-k)+adjacent[c]*k;}out[face].put_pixel(x,y,image::Rgb(p));
  }}}
  Ok(out)
+}
+
+#[cfg(test)]
+mod cubemap_tests {
+ use super::*;
+ #[test]
+ fn uniform_faces_remain_uniform_after_seam_correction(){
+  let images=(0..6).map(|_|DynamicImage::ImageRgb8(image::RgbImage::from_pixel(16,16,image::Rgb([128,64,32])))).collect();
+  let corrected=correct_cubemap(images,2).unwrap();
+  assert_eq!(corrected.len(),6);
+  for face in corrected { for pixel in face.pixels(){assert!((pixel[0]-128.0/255.0).abs()<1e-5);} }
+ }
+ #[test]
+ fn rejects_invalid_cubemap_band(){
+  let images=(0..6).map(|_|DynamicImage::ImageRgb8(image::RgbImage::new(16,16))).collect();
+  assert!(correct_cubemap(images,3).is_err());
+ }
 }

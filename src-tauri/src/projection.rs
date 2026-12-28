@@ -175,3 +175,35 @@ pub fn cubemap_to_equirectangular(faces:&[DynamicImage],width:u32,height:u32)->R
  for y in 0..height{for x in 0..width{let lon=((x as f32+0.5)/width as f32-0.5)*2.0*std::f32::consts::PI;let lat=(0.5-(y as f32+0.5)/height as f32)*std::f32::consts::PI;let d=[lat.cos()*lon.sin(),lat.sin(),lat.cos()*lon.cos()];let(f,s,t)=direction_to_face_uv(d);out.put_pixel(x,y,sample_float_face(&src[f],s,t));}}
  Ok(DynamicImage::ImageRgb32F(out))
 }
+
+#[cfg(test)]
+mod extended_projection_tests {
+    use super::*;
+    #[test]
+    fn direction_face_mapping_round_trips_centres() {
+        for (index, face) in CubeFace::ALL.iter().enumerate() {
+            let direction=face_direction(*face,0.0,0.0);
+            let (mapped, s, t)=direction_to_face_uv(direction);
+            assert_eq!(mapped,index);
+            assert!(s.abs()<1e-6 && t.abs()<1e-6);
+        }
+    }
+    #[test]
+    fn hdr_values_above_one_survive_both_projection_directions() {
+        let source=image::Rgb32FImage::from_pixel(64,32,image::Rgb([4.0,2.0,1.5]));
+        let pano=DynamicImage::ImageRgb32F(source);
+        let cube=equirectangular_to_cubemap_float(&pano,16).unwrap();
+        assert!(cube.iter().any(|(_,face)|face.pixels().any(|p|p[0]>1.0)));
+        let faces:Vec<DynamicImage>=cube.into_iter().map(|(_,face)|DynamicImage::ImageRgb32F(face)).collect();
+        let restored=cubemap_to_equirectangular(&faces,64,32).unwrap().to_rgb32f();
+        assert!(restored.pixels().any(|p|p[0]>1.0));
+        assert!((restored.get_pixel(32,16)[0]-4.0).abs()<0.1);
+    }
+    #[test]
+    fn reverse_projection_rejects_mismatched_faces() {
+        let faces=vec![DynamicImage::ImageRgb8(RgbaImage::new(16,16));6];
+        assert!(cubemap_to_equirectangular(&faces,64,32).is_ok());
+        let mut bad=faces;bad[5]=DynamicImage::ImageRgb8(RgbaImage::new(8,8));
+        assert!(cubemap_to_equirectangular(&bad,64,32).is_err());
+    }
+}
