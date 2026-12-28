@@ -44,7 +44,7 @@ cargo test
 - `src/`: React application and interactive viewport.
 - `src-tauri/src/commands.rs`: native commands and project persistence.
 - `src-tauri/src/error.rs`: serializable application errors.
-- Image decoding and filesystem operations run in blocking worker tasks, not on the UI thread.
+- Image decoding and filesystem operations run in blocking worker tasks, not on the UI thread.\n- The first projection core implements bilinear equirectangular-to-six-face cubemap conversion with explicit face orientation and unit tests.
 
 ## Project format
 
