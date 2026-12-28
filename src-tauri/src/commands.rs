@@ -1,0 +1,91 @@
+use crate::error::AppError;
+use serde::{Deserialize, Serialize};
+use std::{fs, path::{Path, PathBuf}};
+use uuid::Uuid;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageInfo {
+    pub path: String,
+    pub format: String,
+    pub width: u32,
+    pub height: u32,
+    pub file_size: u64,
+    pub has_alpha: bool,
+    pub aspect_ratio: f64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkyProject {
+    pub schema_version: u32,
+    pub id: String,
+    pub name: String,
+    pub assets: Vec<String>,
+    pub active_asset: Option<String>,
+}
+
+#[tauri::command]
+pub async fn inspect_image(path: String) -> Result<ImageInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || inspect_image_sync(&path))
+        .await.map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+fn inspect_image_sync(path: &str) -> Result<ImageInfo, AppError> {
+    let image = image::ImageReader::open(path)?.with_guessed_format()?.decode()?;
+    let (width, height) = (image.width(), image.height());
+    let format = image::ImageReader::open(path)?.with_guessed_format()?.format()
+        .map(|f| format!("{f:?}")).unwrap_or_else(|| "Unknown".into());
+    let file_size = fs::metadata(path)?.len();
+    let has_alpha = image.color().has_alpha();
+    Ok(ImageInfo {
+        path: path.into(), format, width, height, file_size, has_alpha,
+        aspect_ratio: width as f64 / height.max(1) as f64,
+    })
+}
+
+#[tauri::command]
+pub async fn create_project(path: String, name: String) -> Result<SkyProject, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let project = SkyProject {
+            schema_version: 1, id: Uuid::new_v4().to_string(), name,
+            assets: Vec::new(), active_asset: None,
+        };
+        let target = PathBuf::from(path);
+        if let Some(parent) = target.parent() { fs::create_dir_all(parent)?; }
+        let temp = target.with_extension("skyproj.tmp");
+        fs::write(&temp, serde_json::to_vec_pretty(&project)?)?;
+        fs::rename(temp, target)?;
+        Ok::<_, AppError>(project)
+    }).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn read_project(path: String) -> Result<SkyProject, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let content = fs::read_to_string(Path::new(&path))?;
+        let project: SkyProject = serde_json::from_str(&content)?;
+        if project.schema_version != 1 {
+            return Err(AppError::InvalidProject(format!("Unsupported schema version: {}", project.schema_version)));
+        }
+        Ok::<_, AppError>(project)
+    }).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn project_round_trip_json() {
+        let project = SkyProject {
+            schema_version: 1, id: "test-id".into(), name: "Test".into(),
+            assets: vec!["sky.png".into()], active_asset: Some("sky.png".into()),
+        };
+        let encoded = serde_json::to_string(&project).unwrap();
+        let decoded: SkyProject = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded.name, "Test");
+        assert_eq!(decoded.assets.len(), 1);
+    }
+}
